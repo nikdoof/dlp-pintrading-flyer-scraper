@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Commit {{ commit.short_hash }} - DLP Pin Trading Flyer History{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+    <a href="{{ url_for('index') }}">← Back to commit list</a>
+</div>
+
+<div class="commit-list">
+    <h2>Commit Details</h2>
+
+    <div class="commit-item">
+        <div class="commit-hash">{{ commit.hash }}</div>
+        <div class="commit-message">{{ commit.message }}</div>
+        <div class="commit-date">
+            {{ commit.date.strftime('%Y-%m-%d %H:%M:%S') }} by {{ commit.author }}
+        </div>
+
+        <h3 style="margin-top: 20px;">File Changes:</h3>
+        {% if commit.changes %}
+            {% for change in commit.changes %}
+            <div style="margin: 10px 0; padding: 10px; background-color: #f8f9fa; border-radius: 4px;">
+                <strong>
+                    {% if change.type == 'A' %}
+                        ➕ Added: {{ change.file_path }}
+                    {% elif change.type == 'M' %}
+                        ✏️ Modified: {{ change.file_path }}
+                    {% elif change.type == 'D' %}
+                        ❌ Deleted: {{ change.file_path }}
+                    {% elif change.type == 'R' %}
+                        📝 Renamed: {{ change.old_file }} → {{ change.new_file }}
+                    {% else %}
+                        🔄 {{ change.type }}: {{ change.file_path }}
+                    {% endif %}
+                </strong>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p>No changes to the target file in this commit.</p>
+        {% endif %}
+
+        <div style="margin-top: 20px;">
+            <a href="{{ url_for('download_file', commit_hash=commit.hash) }}" class="btn btn-download">Download PDF</a>
+        </div>
+    </div>
+</div>
+
+<div class="commit-list" style="margin-top: 20px;">
+    <h3>PDF Preview</h3>
+    <div style="border: 1px solid #ddd; border-radius: 4px; overflow: hidden;">
+        <iframe
+            src="{{ url_for('view_pdf', commit_hash=commit.hash) }}"
+            width="100%"
+            height="800px"
+            style="border: none;">
+            <p>Your browser does not support PDFs.
+               <a href="{{ url_for('download_file', commit_hash=commit.hash) }}">Download the PDF</a> instead.
+            </p>
+        </iframe>
+    </div>
+</div>
+{% endblock %}
