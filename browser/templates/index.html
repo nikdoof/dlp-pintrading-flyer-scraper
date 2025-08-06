@@ -1,25 +1,29 @@
 {% extends "base.html" %}
 
 {% block content %}
+<div class="breadcrumb">
+    <a href="{{ url_for('index') }}">← Back to file list</a>
+</div>
+
 <div class="commit-list">
-    <h2>Commit History for {{ target_file }}</h2>
+    <h2>Commit History for {{ target_file.split('/')[-1] }}</h2>
+    <p><strong>File path:</strong> {{ target_file }}</p>
 
     {% if commits %}
         {% for commit in commits %}
         <div class="commit-item">
-            <div class="commit-hash">{{ commit.short_hash }}</div>
             <div class="commit-message">{{ commit.message }}</div>
             <div class="commit-date">
                 {{ commit.date.strftime('%Y-%m-%d %H:%M:%S') }} by {{ commit.author }}
             </div>
             <div style="margin-top: 10px;">
-                <a href="{{ url_for('view_commit', commit_hash=commit.hash) }}" class="btn">View Details</a>
-                <a href="{{ url_for('download_file', commit_hash=commit.hash) }}" class="btn btn-download">Download PDF</a>
+                <a href="{{ url_for('view_commit', commit_hash=commit.hash, file_path=target_file) }}" class="btn">View Details</a>
+                <a href="{{ url_for('download_file', commit_hash=commit.hash, file_path=target_file) }}" class="btn btn-download">Download PDF</a>
             </div>
         </div>
         {% endfor %}
     {% else %}
-        <p>No commits found for the target file.</p>
+        <p>No commits found for this file.</p>
     {% endif %}
 </div>
 {% endblock %}

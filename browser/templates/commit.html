@@ -4,7 +4,9 @@
 
 {% block content %}
 <div class="breadcrumb">
-    <a href="{{ url_for('index') }}">← Back to commit list</a>
+    <a href="{{ url_for('index') }}">← File list</a> /
+    <a href="{{ url_for('file_history', file_path=target_file) }}">{{ target_file.split('/')[-1] }} history</a> /
+    Commit {{ commit.short_hash }}
 </div>
 
 <div class="commit-list">
@@ -41,7 +43,7 @@
         {% endif %}
 
         <div style="margin-top: 20px;">
-            <a href="{{ url_for('download_file', commit_hash=commit.hash) }}" class="btn btn-download">Download PDF</a>
+            <a href="{{ url_for('download_file', commit_hash=commit.hash, file_path=target_file) }}" class="btn btn-download">Download PDF</a>
         </div>
     </div>
 </div>
@@ -50,12 +52,12 @@
     <h3>PDF Preview</h3>
     <div style="border: 1px solid #ddd; border-radius: 4px; overflow: hidden;">
         <iframe
-            src="{{ url_for('view_pdf', commit_hash=commit.hash) }}"
+            src="{{ url_for('view_pdf', commit_hash=commit.hash, file_path=target_file) }}"
             width="100%"
             height="800px"
             style="border: none;">
             <p>Your browser does not support PDFs.
-               <a href="{{ url_for('download_file', commit_hash=commit.hash) }}">Download the PDF</a> instead.
+               <a href="{{ url_for('download_file', commit_hash=commit.hash, file_path=target_file) }}">Download the PDF</a> instead.
             </p>
         </iframe>
     </div>

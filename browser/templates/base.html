@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}DLP Pin Trading Flyer History{% endblock %}</title>
+    <title>{% block title %}{{ config.project if config else 'PDF File Browser' }}{% endblock %}</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -76,8 +76,8 @@
 </head>
 <body>
     <div class="header">
-        <h1>{% block header %}DLP Pin Trading Flyer History{% endblock %}</h1>
-        <p>Track changes to the monthly pin trading flyer PDF over time</p>
+        <h1>{% block header %}{{ config.project if config else 'PDF File Browser' }}{% endblock %}</h1>
+        <p>{{ config.description if config else 'Track changes to PDF files in this repository over time' }}</p>
     </div>
 
     {% block content %}{% endblock %}
