@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# download - Simple downloader that always constructs the filename from the URL
+# download - Download a URL into a date-named file in flyers/
 # Usage: ./download.sh URL
 
-set -e
+set -euo pipefail
 
 # Function to detect MIME type and return appropriate extension
 get_file_extension() {
@@ -46,8 +46,9 @@ if [[ ! "$URL" =~ ^https?:// ]]; then
   exit 1
 fi
 
-# Create temporary file
+# Create temporary file and clean it up if the script exits early.
 TEMP_FILE=$(mktemp)
+trap 'rm -f "$TEMP_FILE"' EXIT
 
 # Download the file
 echo "Downloading $URL"
@@ -60,20 +61,17 @@ curl -s -L "$URL" -o "$TEMP_FILE" || {
 # Get file extension based on MIME type
 EXTENSION=$(get_file_extension "$TEMP_FILE")
 
-# Always construct filename from the URL, replacing slashes with hyphens
-FILENAME=$(echo "$URL" | sed -E 's|^https?://||' | sed -E 's|^www\.||' | sed 's|/$||' | sed 's|/|-|g')
+# Store one snapshot per UTC date, using the date as the filename.
+DATE=$(date -u +%F)
+OUTPUT_DIR="$(pwd)/flyers"
+mkdir -p "$OUTPUT_DIR"
+FULL_PATH="${OUTPUT_DIR}/${DATE}${EXTENSION}"
 
-# Add extension to the filename
-FILENAME="${FILENAME}${EXTENSION}"
-
-# Make sure we don't end up with just an extension
-if [ "$FILENAME" = "${EXTENSION}" ]; then
-  FILENAME="index${EXTENSION}"
+# Don't replace a snapshot if this scraper runs more than once in a day.
+if [[ -e "$FULL_PATH" ]]; then
+  echo "Snapshot already exists for ${DATE}; keeping $FULL_PATH"
+  exit 0
 fi
-
-# Get the current directory to ensure we save to this location
-CURRENT_DIR="$(pwd)"
-FULL_PATH="${CURRENT_DIR}/${FILENAME}"
 
 # Pretty-print JSON if applicable
 if [ "$EXTENSION" = ".json" ]; then
@@ -91,5 +89,7 @@ if [ "$EXTENSION" = ".json" ]; then
   fi
 fi
 
-# Move to final destination
+# Move to final destination and clear the trap's reference to the temp file.
 mv "$TEMP_FILE" "$FULL_PATH"
+trap - EXIT
+echo "Saved $FULL_PATH"
