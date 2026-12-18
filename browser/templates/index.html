@@ -6,8 +6,16 @@
 </div>
 
 <div class="commit-list">
-    <h2>Commit History for {{ target_file.split('/')[-1] }}</h2>
+    <h2>History for {{ target_file.split('/')[-1] }}</h2>
     <p><strong>File path:</strong> {{ target_file }}</p>
+
+    {% if current_snapshot %}
+        <p>This date's snapshot is available in the current <code>flyers/</code> archive.</p>
+        <div style="margin-bottom: 20px;">
+            <a href="{{ url_for('flyer_preview', snapshot_date=current_snapshot) }}" class="btn">Preview current snapshot</a>
+            <a href="{{ url_for('flyer_download', snapshot_date=current_snapshot) }}" class="btn btn-download">Download current snapshot</a>
+        </div>
+    {% endif %}
 
     {% if commits %}
         {% for commit in commits %}
@@ -23,7 +31,7 @@
         </div>
         {% endfor %}
     {% else %}
-        <p>No commits found for this file.</p>
+        <p>No Git commits found for this file yet. The current archive snapshot is still available above.</p>
     {% endif %}
 </div>
 {% endblock %}

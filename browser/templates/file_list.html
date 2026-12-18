@@ -2,8 +2,8 @@
 
 {% block content %}
 <div class="commit-list">
-    <h2>PDF Files in Repository</h2>
-    <p>Click on any file to view its commit history and changes over time.</p>
+    <h2>Flyer snapshots</h2>
+    <p>Snapshots are listed by UTC date. Open a date to browse its Git history or preview/download the current file.</p>
 
     {% if files %}
         <div class="file-grid">
@@ -12,7 +12,7 @@
                 <div class="file-header">
                     <div class="file-icon">📄</div>
                     <div class="file-info">
-                        <div class="file-name">{{ file.name }}</div>
+                    <div class="file-name">{{ file.snapshot_date }}</div>
                         <div class="file-path">{{ file.path }}</div>
                     </div>
                     <div class="commit-badge">
@@ -30,7 +30,9 @@
                     </div>
                 </div>
                 <div class="file-actions">
-                    <a href="{{ url_for('file_history', file_path=file.path) }}" class="btn btn-primary">View History</a>
+                    <a href="{{ url_for('flyer_history', snapshot_date=file.snapshot_date) }}" class="btn btn-primary">History</a>
+                    <a href="{{ url_for('flyer_preview', snapshot_date=file.snapshot_date) }}" class="btn">Preview</a>
+                    <a href="{{ url_for('flyer_download', snapshot_date=file.snapshot_date) }}" class="btn btn-download">Download</a>
                 </div>
             </div>
             {% endfor %}
@@ -38,7 +40,7 @@
     {% else %}
         <div class="empty-state">
             <div class="empty-icon">📁</div>
-            <p>No PDF files found in the repository.</p>
+            <p>No date-named PDF snapshots found in <code>flyers/</code>.</p>
         </div>
     {% endif %}
 </div>
@@ -155,7 +157,13 @@ p {
 
 .file-actions {
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     justify-content: flex-end;
+}
+
+.file-actions .btn {
+    margin-right: 0;
 }
 
 .btn-primary {

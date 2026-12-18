@@ -1,16 +1,19 @@
-import tempfile
-from datetime import datetime
+from datetime import date, datetime
+from io import BytesIO
 import json
 import os
 import argparse
+from pathlib import Path
+import re
 
 import git
-from flask import Flask, Response, abort, render_template, send_file
+from flask import Flask, Response, abort, redirect, render_template, send_file, url_for
 
 app = Flask(__name__)
 
 # Path to the git repository (will be set by command line argument)
 REPO_PATH = "."
+SNAPSHOT_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}\.pdf$")
 
 
 def set_repo_path(path):
@@ -25,6 +28,26 @@ def get_repo():
         return git.Repo(REPO_PATH)
     except git.exc.InvalidGitRepositoryError:
         raise Exception(f"Not a valid git repository: {REPO_PATH}")
+
+
+def get_archive_dir():
+    """Return the current checkout's flyer archive directory."""
+    return Path(REPO_PATH) / "flyers"
+
+
+def archive_path(snapshot_date):
+    """Resolve a date-only archive filename, rejecting invalid dates and paths."""
+    if not SNAPSHOT_NAME.fullmatch(f"{snapshot_date}.pdf"):
+        abort(404)
+    try:
+        date.fromisoformat(snapshot_date)
+    except ValueError:
+        abort(404)
+
+    path = get_archive_dir() / f"{snapshot_date}.pdf"
+    if not path.is_file():
+        abort(404)
+    return path
 
 
 def load_config():
@@ -49,17 +72,23 @@ def load_config():
 
 
 def get_pdf_files():
-    """Get all PDF files that have been tracked in the repository"""
-    repo = get_repo()
-    pdf_files = set()
+    """Get date-named PDF snapshots present in the current flyers archive."""
+    archive_dir = get_archive_dir()
+    if not archive_dir.is_dir():
+        return []
 
-    # Get all files from all commits
-    for commit in repo.iter_commits():
-        for item in commit.tree.traverse():
-            if item.type == "blob" and item.name.lower().endswith(".pdf"):
-                pdf_files.add(item.path)
+    paths = []
+    for path in archive_dir.iterdir():
+        if not path.is_file() or not SNAPSHOT_NAME.fullmatch(path.name):
+            continue
+        try:
+            date.fromisoformat(path.stem)
+        except ValueError:
+            continue
+        paths.append(f"flyers/{path.name}")
 
-    return sorted(list(pdf_files))
+    # ISO dates sort chronologically when compared as strings.
+    return sorted(paths, reverse=True)
 
 
 @app.route("/")
@@ -76,32 +105,45 @@ def index():
         try:
             # Get all commits for this file to count them
             commits = list(repo.iter_commits(paths=pdf_file))
-            commit_count = len(commits)
-
-            if commits:
-                latest_commit = commits[0]
-                info = {
-                    'path': pdf_file,
-                    'name': pdf_file.split('/')[-1],  # Just the filename
-                    'last_modified': datetime.fromtimestamp(latest_commit.committed_date),
-                    'last_commit_hash': latest_commit.hexsha[:8],
-                    'last_commit_message': latest_commit.message.strip(),
-                    'commit_count': commit_count
-                }
-                file_info.append(info)
-        except:
+        except (git.exc.GitCommandError, ValueError):
             # If there's an issue getting commit info, still show the file
-            info = {
-                'path': pdf_file,
-                'name': pdf_file.split('/')[-1],
-                'last_modified': None,
-                'last_commit_hash': None,
-                'last_commit_message': 'Unknown',
-                'commit_count': 0
-            }
-            file_info.append(info)
+            commits = []
+
+        latest_commit = commits[0] if commits else None
+        file_info.append({
+            'path': pdf_file,
+            'name': pdf_file.split('/')[-1],  # Just the filename
+            'snapshot_date': Path(pdf_file).stem,
+            'last_modified': (
+                datetime.fromtimestamp(latest_commit.committed_date) if latest_commit else None
+            ),
+            'last_commit_hash': latest_commit.hexsha[:8] if latest_commit else None,
+            'last_commit_message': latest_commit.message.strip() if latest_commit else 'Not committed yet',
+            'commit_count': len(commits),
+        })
 
     return render_template("file_list.html", files=file_info, config=config)
+
+
+@app.route("/flyer/<snapshot_date>")
+def flyer_history(snapshot_date):
+    """Open a snapshot's Git history using its date-only archive URL."""
+    archive_path(snapshot_date)
+    return redirect(url_for("file_history", file_path=f"flyers/{snapshot_date}.pdf"))
+
+
+@app.route("/flyer/<snapshot_date>/download")
+def flyer_download(snapshot_date):
+    """Download a snapshot from the current working tree."""
+    path = archive_path(snapshot_date)
+    return send_file(path, as_attachment=True, download_name=path.name, mimetype="application/pdf")
+
+
+@app.route("/flyer/<snapshot_date>/preview")
+def flyer_preview(snapshot_date):
+    """Preview a snapshot from the current working tree."""
+    path = archive_path(snapshot_date)
+    return send_file(path, mimetype="application/pdf", as_attachment=False)
 
 
 @app.route("/file/<path:file_path>")
@@ -125,7 +167,26 @@ def file_history(file_path):
         }
         commits.append(commit_info)
 
-    return render_template("index.html", commits=commits, target_file=file_path, config=config)
+    current_snapshot = None
+    if file_path.startswith("flyers/"):
+        current_name = Path(file_path).name
+        snapshot_date = Path(current_name).stem
+        if SNAPSHOT_NAME.fullmatch(current_name):
+            try:
+                date.fromisoformat(snapshot_date)
+                if (get_archive_dir() / current_name).is_file():
+                    current_snapshot = snapshot_date
+            except ValueError:
+                # Ignore non-date archive paths; Git history remains available.
+                pass
+
+    return render_template(
+        "index.html",
+        commits=commits,
+        target_file=file_path,
+        current_snapshot=current_snapshot,
+        config=config,
+    )
 
 
 @app.route("/commit/<commit_hash>/<path:file_path>")
@@ -190,13 +251,8 @@ def download_file(commit_hash, file_path):
         # Get file content from the commit
         file_content = commit.tree[file_path].data_stream.read()
 
-        # Create a temporary file
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
-            tmp_file.write(file_content)
-            tmp_file_path = tmp_file.name
-
         return send_file(
-            tmp_file_path,
+            BytesIO(file_content),
             as_attachment=True,
             download_name=f"{commit.hexsha[:8]}_{file_path.split('/')[-1]}",
             mimetype="application/pdf",
