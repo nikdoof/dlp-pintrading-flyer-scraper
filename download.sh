@@ -73,6 +73,17 @@ if [[ -e "$FULL_PATH" ]]; then
   exit 0
 fi
 
+# Keep the archive focused on distinct PDF revisions, not daily copies of the
+# same document. Date-named PDFs sort chronologically, so the last match is the
+# most recently saved snapshot.
+if [[ "$EXTENSION" = ".pdf" ]]; then
+  LATEST_PDF=$(find "$OUTPUT_DIR" -maxdepth 1 -type f -name '????-??-??.pdf' -print | sort | tail -n 1)
+  if [[ -n "$LATEST_PDF" ]] && cmp -s "$TEMP_FILE" "$LATEST_PDF"; then
+    echo "PDF is unchanged from $LATEST_PDF; skipping save"
+    exit 0
+  fi
+fi
+
 # Pretty-print JSON if applicable
 if [ "$EXTENSION" = ".json" ]; then
   # Create another temporary file for the pretty-printed version

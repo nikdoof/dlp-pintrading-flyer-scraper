@@ -1,9 +1,10 @@
 # Scheduled scraper
 
 Scrapes http://download.disneylandparis.com/Pin-Trading_new-month-release.pdf
-and saves each snapshot in `flyers/` with a date-only filename, for example
-`flyers/2026-12-18.pdf`. If the scraper runs again on the same UTC date, it
-keeps the existing file rather than overwriting it.
+and saves changed PDF snapshots in `flyers/` with a date-only filename, for
+example `flyers/2026-12-18.pdf`. Unchanged PDFs are skipped, and if the scraper
+runs again on the same UTC date, it keeps the existing file rather than
+overwriting it.
 
 The previous PDF revisions have also been exported from Git history as
 date-named files in `flyers/`.
