@@ -1,13 +1,13 @@
-# Scheduled scraper
+# Disneyland Paris Pin Trading Flyer Archive
 
-Scrapes http://download.disneylandparis.com/Pin-Trading_new-month-release.pdf
-and saves changed PDF snapshots in `flyers/` with a date-only filename, for
-example `flyers/2026-12-18.pdf`. Unchanged PDFs are skipped, and if the scraper
-runs again on the same UTC date, it keeps the existing file rather than
-overwriting it.
+This repository pulls the latest Disneyland Paris Pin Trading release flyer
+from [the official PDF URL](http://download.disneylandparis.com/Pin-Trading_new-month-release.pdf)
+and archives each changed version in `flyers/`. New flyers are usually released
+once a month, at the beginning of the month. Each saved PDF gets a date-based
+filename, such as `flyers/2026-12-18.pdf`; unchanged downloads are skipped, so
+the archive keeps distinct flyer versions rather than daily copies.
 
-The previous PDF revisions have also been exported from Git history as
-date-named files in `flyers/`.
+The archive also includes earlier PDF revisions recovered from Git history.
 
 Run a scrape manually with:
 
